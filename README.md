@@ -1,13 +1,16 @@
 # DeepSeek V4.1 Flash across providers
 
-Scripts and recorded responses for [One Model, Five Providers](https://www.juev.org/2026/11/11/deepseek-flash-providers/), a comparison published in Russian. The benchmark scripts are in [`src/`](src/). The [November archive](results/2026-11/) contains responses from DeepSeek, Ollama Cloud, OpenCode Go, OpenRouter, and Qwen Cloud on November 11–13, 2026. It includes retries, a direct-connection check, and a separate AIME run at two `reasoning_effort` settings.
+Scripts and recorded responses for the [published comparison](https://www.juev.org/2026/11/11/deepseek-flash-providers/) in Russian. The benchmark scripts are in [`src/`](src/). The [November archive](results/2026-11/) contains responses from DeepSeek, Ollama Cloud, OpenCode Go, OpenRouter, and Qwen Cloud on November 11–13, 2026. It includes retries, a direct-connection check, and a separate AIME run at two `reasoning_effort` settings.
+
+The [Otari archive](results/2026-12-04-otari/) contains 995 requests from December 4, 2026. The EU gateway routed every request for `deepseek/deepseek-v4.1-flash-1017` to DeepInfra. The run used up to three concurrent requests and set `reasoning_effort` to `none` or `high` for the two reasoning modes.
 
 ## Recompute the results
 
 Run this from the repository root with Python 3. No API keys are needed:
 
 ```sh
-python3 src/analyze.py --results results/2026-11 speed long long_sess mmlu humaneval tools aime
+python3 src/analyze.py --results results/2026-11 --results results/2026-12-04-otari \
+  speed long long_sess mmlu humaneval tools aime
 ```
 
 The archives contain one JSONL record per request. Use `provider` and `key` to identify a provider and a test case. `ttft_s` measures time to the first reasoning, answer, or tool-call chunk. `total_s` records the full request duration, `out_tps` measures output tokens per second after the first chunk, and `usage` contains the provider's token counts. `humaneval_exec.jsonl` records the results of running the generated code against the tests.
