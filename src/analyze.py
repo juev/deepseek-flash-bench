@@ -1,18 +1,17 @@
+import argparse
 import json
 import os
 import statistics as st
-import sys
 from collections import defaultdict
 from pathlib import Path
 
-RES = Path(os.environ.get("BENCH_DIR", Path.home() / ".cache" / "llm-bench")) / "results"
-COMPARE_DIR = os.environ.get("BENCH_COMPARE_DIR")
+RESULT_DIRS = [Path(os.environ.get("BENCH_DIR", Path.home() / ".cache" / "llm-bench")) / "results"]
+if compare_dir := os.environ.get("BENCH_COMPARE_DIR"):
+    RESULT_DIRS.append(Path(compare_dir) / "results")
 
 
 def load(suite):
-    files = [RES / f"{suite}.jsonl"]
-    if COMPARE_DIR:
-        files.append(Path(COMPARE_DIR) / "results" / f"{suite}.jsonl")
+    files = [directory / f"{suite}.jsonl" for directory in RESULT_DIRS]
     rows = [json.loads(line) for path in files if path.exists()
             for line in path.read_text().splitlines()]
     # last record per (provider,key) wins
@@ -105,7 +104,15 @@ def usage_tokens(suite):
 
 
 if __name__ == "__main__":
-    for s in sys.argv[1:]:
+    parser = argparse.ArgumentParser(description="Summarize archived benchmark results.")
+    parser.add_argument("--results", action="append", type=Path,
+                        help="Directory of JSONL results; repeat to compare separate runs.")
+    parser.add_argument("suites", nargs="+",
+                        choices=("speed", "long", "long_sess", "mmlu", "aime", "tools", "humaneval"))
+    args = parser.parse_args()
+    if args.results:
+        RESULT_DIRS = args.results
+    for s in args.suites:
         if s == "speed":
             timing("speed")
             usage_tokens("speed")

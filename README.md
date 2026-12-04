@@ -1,44 +1,46 @@
-# DeepSeek V4.1 Flash у разных провайдеров
+# DeepSeek V4.1 Flash across providers
 
-Скрипты и ответы из статьи [«Одна модель, пять провайдеров»](https://www.juev.org/2026/11/11/deepseek-flash-providers/). В [`runs/2026-11/results`](runs/2026-11/results) лежат ответы DeepSeek, Ollama Cloud, OpenCode Go, OpenRouter и Qwen Cloud за 11–13 ноября 2026 года, включая повторные попытки, контрольные запросы напрямую и отдельный прогон AIME с разным `reasoning_effort`.
+Scripts and recorded responses for [One Model, Five Providers](https://www.juev.org/2026/11/11/deepseek-flash-providers/), a comparison published in Russian. The benchmark scripts are in [`src/`](src/). The [November archive](results/2026-11/) contains responses from DeepSeek, Ollama Cloud, OpenCode Go, OpenRouter, and Qwen Cloud on November 11–13, 2026. It includes retries, a direct-connection check, and a separate AIME run at two `reasoning_effort` settings.
 
-## Пересчитать результаты
+## Recompute the results
 
-Из корня репозитория, с Python 3 и без ключей API:
+Run this from the repository root with Python 3. No API keys are needed:
 
 ```sh
-BENCH_DIR="$PWD/runs/2026-11" python3 analyze.py speed long long_sess mmlu humaneval tools aime
+python3 src/analyze.py --results results/2026-11 speed long long_sess mmlu humaneval tools aime
 ```
 
-Результаты записаны в JSONL, по строке на запрос. Поля `provider` и `key` связывают ответ с провайдером и заданием. `ttft_s` измеряет время до первого фрагмента рассуждения, ответа или вызова инструмента. В `total_s` записано полное время запроса, в `out_tps` скорость вывода после первого фрагмента, в `usage` счётчики API.
+The archives contain one JSONL record per request. Use `provider` and `key` to identify a provider and a test case. `ttft_s` measures time to the first reasoning, answer, or tool-call chunk. `total_s` records the full request duration, `out_tps` measures output tokens per second after the first chunk, and `usage` contains the provider's token counts. `humaneval_exec.jsonl` records the results of running the generated code against the tests.
 
-Ошибки транспорта остаются в архиве. При пересчёте скрипт берёт последнюю запись по паре `provider`, `key`. В `humaneval_exec.jsonl` отдельно лежат результаты выполнения сгенерированного кода. Чтобы добавить к ноябрьскому архиву другой прогон, укажите его каталог в `BENCH_COMPARE_DIR`; в обоих каталогах должен быть подкаталог `results`.
+The archive retains transport errors. The analysis uses the last record for each `provider` and `key` pair. To compare separate runs, repeat `--results` with another directory of JSONL files.
 
-Один ответ Ollama на AIME повторял текст задачи. В архиве для этой строки оставлены извлечённый ответ, оценка и метрики.
+One Ollama response restated an AIME problem. Its archive record retains the extracted answer, score, and metrics.
 
-## Повторить запросы
+## Rerun the benchmark
 
-Датасеты скачиваются с Hugging Face из фиксированных ревизий. Скрипт проверяет SHA‑256 каждого Parquet-файла:
+Download the exact dataset revisions from Hugging Face. The script checks the SHA-256 digest of each Parquet file:
 
 ```sh
 export BENCH_DIR="$PWD/.local-run"
-python3 download_datasets.py
+python3 src/download_datasets.py
 ```
 
-Укажите API-ключ в окружении и выберите провайдера явно. Например, для Otari в EU:
+Set the provider's API key in your environment and name the provider on the command line. For example, to run the speed suite through Otari in the EU:
 
 ```sh
-uv run --with httpx,socksio,pandas,pyarrow python bench.py speed otari
+uv run --with httpx,socksio,pandas,pyarrow python src/bench.py speed otari
 ```
 
-Имена переменных: `DEEPSEEK_API_KEY`, `OLLAMA_API_KEY`, `OPENCODE_GO_API_KEY`, `OPENROUTER_API_KEY`, `QWENCLOUD_API_KEY`, `OTARI_API_KEY`. Наборы: `speed`, `long`, `long_sess`, `mmlu`, `humaneval`, `tools`, `aime`. Повторный запуск в том же `BENCH_DIR` пропускает уже завершённые запросы. Для Otari используйте EU-ключ: скрипт обращается к `eu.api.otari.ai` и запрашивает `deepseek/deepseek-v4.1-flash-1017`. `upstream` и `upstream_model` берутся из заголовков ответа. Запросы к Otari идут с параллельностью до трёх; на ошибке авторизации, оплаты или HTTP 429 запуск останавливается.
+The key variables are `DEEPSEEK_API_KEY`, `OLLAMA_API_KEY`, `OPENCODE_GO_API_KEY`, `OPENROUTER_API_KEY`, `QWENCLOUD_API_KEY`, and `OTARI_API_KEY`. The available suites are `speed`, `long`, `long_sess`, `mmlu`, `humaneval`, `tools`, and `aime`. Results go to `$BENCH_DIR/results`. Rerunning with the same `BENCH_DIR` skips completed requests.
 
-После набора `humaneval` выполните проверку через Docker:
+The Otari adapter needs an EU key. It sends `deepseek/deepseek-v4.1-flash-1017` to `eu.api.otari.ai` and records `upstream` and `upstream_model` from the response headers. It runs up to three requests at a time and pauses the run on an authentication, billing, region, or rate-limit error.
+
+After generating the `humaneval` responses, score them with Docker:
 
 ```sh
-uv run --with pandas,pyarrow python run_humaneval.py
+uv run --with pandas,pyarrow python src/run_humaneval.py
 ```
 
-Скрипт запускает код модели в `python:3.13-slim` без сети, с read-only корнем, лимитом памяти 1 ГБ и таймаутом 15 секунд на задачу. Команда анализа читает результаты проверки, не выполняя код ответов.
+The scorer runs generated code in `python:3.13-slim` with networking disabled, a read-only root filesystem, a 1 GB memory limit, and a 15-second timeout per task. The analysis command reads these scores without running any generated code.
 
-Источники входных данных: [MMLU-Pro](https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro), [HumanEval](https://huggingface.co/datasets/openai/openai_humaneval), [AIME 2024](https://huggingface.co/datasets/HuggingFaceH4/aime_2024), [AIME 2025](https://huggingface.co/datasets/MathArena/aime_2025). Условия использования каждого набора указаны у его источника, если опубликованы.
+Dataset sources: [MMLU-Pro](https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro), [HumanEval](https://huggingface.co/datasets/openai/openai_humaneval), [AIME 2024](https://huggingface.co/datasets/HuggingFaceH4/aime_2024), and [AIME 2025](https://huggingface.co/datasets/MathArena/aime_2025). See the individual dataset cards for available license information.

@@ -4,4 +4,3 @@ __pycache__/
 .venv/
 .local-run/
 /data/
-/results/
